@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /library
+Disallow: /profile
+Disallow: /checkout
+Sitemap: https://your-domain.com/sitemap.xml
