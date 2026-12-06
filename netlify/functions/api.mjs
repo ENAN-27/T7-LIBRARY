@@ -263,7 +263,7 @@ async function adminAction(user, action, data) {
   throw new ApiError(404, 'Unknown admin action.');
 }
 
-export default async (event) => {
+const legacyHandler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }, body: '' };
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed.' });
   try {
@@ -285,4 +285,24 @@ export default async (event) => {
     console.error('T7 API error:', error);
     return json(error instanceof ApiError ? error.status : 500, { error: error?.message || 'Internal server error.' });
   }
+};
+export default async (request) => {
+  const event = {
+    httpMethod: request.method,
+    headers: Object.fromEntries(request.headers.entries()),
+    body: await request.text()
+  };
+
+  const result = await legacyHandler(event);
+
+  if (result instanceof Response || result === undefined) {
+    return result;
+  }
+
+  return new Response(result.body ?? '', {
+    status: result.statusCode ?? 200,
+    headers: result.headers ?? {
+      'Content-Type': 'application/json'
+    }
+  });
 };
