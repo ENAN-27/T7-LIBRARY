@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-primary: #087bff;
+  --brand-secondary: #00d9ff;
+  --brand-accent: #00d9ff;
+  color-scheme: light;
+}
+
+html.dark { color-scheme: dark; }
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter', 'Hind Siliguri', system-ui, sans-serif;
+    scrollbar-color: #087bff #0b1220;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200;
+    background-image: radial-gradient(ellipse at 50% -18%, rgba(8, 123, 255, 0.10), transparent 55%);
+    min-width: 320px;
+  }
+
+  ::selection { background: rgba(0, 217, 255, 0.28); color: inherit; }
+
+  a, button, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+  button, a { transition-property: color, background-color, border-color, box-shadow, transform, opacity; transition-duration: 180ms; }
+  :focus-visible { outline: 2px solid #00d9ff; outline-offset: 3px; }
+}
+
+/* T7 electric-blue brand accents */
+.text-brand-primary { color: var(--brand-primary); }
+.bg-brand-primary { background-color: var(--brand-primary); }
+.border-brand-primary { border-color: var(--brand-primary); }
+.ring-brand-primary { --tw-ring-color: var(--brand-primary); }
+
+.dark .shadow-xl, .dark .shadow-2xl { --tw-shadow-color: rgba(0, 0, 0, 0.42); }
+.dark input:focus, .dark textarea:focus, .dark select:focus {
+  border-color: rgba(0, 217, 255, 0.65);
+  box-shadow: 0 0 0 3px rgba(0, 217, 255, 0.10);
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { @apply bg-slate-100 dark:bg-slate-900; }
+::-webkit-scrollbar-thumb { background: #2563eb; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #00bce8; }
