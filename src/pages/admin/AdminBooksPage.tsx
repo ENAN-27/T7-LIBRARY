@@ -9,7 +9,7 @@ import {
   updateBook,
   deleteBook
 } from '../../services/bookService';
-import { uploadFileWithProgress } from '../../services/storageService';
+import { uploadBookImage } from '../../services/cloudinaryUploadService';
 import { formatPrice, generateSlug } from '../../utils/formatters';
 
 function extractGoogleDriveFileId(value: string): string {
@@ -125,14 +125,21 @@ export const AdminBooksPage: React.FC = () => {
       let fileSize = editingBook?.fileSize || '';
       let previewImages = editingBook?.previewImages || [];
 
-      const uniqueFolder = editingBook?.id || `book_${Date.now()}`;
+      const imageCount = (coverFile ? 1 : 0) + (previewFiles ? Math.min(4, previewFiles.length) : 0);
+      let completedImages = 0;
+      const uploadImage = async (file: File) => {
+        const url = await uploadBookImage(file, (percent) => {
+          if (imageCount > 0) {
+            setUploadProgress(Math.round(((completedImages + percent / 100) / imageCount) * 100));
+          }
+        });
+        completedImages += 1;
+        if (imageCount > 0) setUploadProgress(Math.round((completedImages / imageCount) * 100));
+        return url;
+      };
 
       if (coverFile) {
-        const res = await uploadFileWithProgress(
-          `public/covers/${uniqueFolder}_${coverFile.name}`,
-          coverFile
-        );
-        coverUrl = res.downloadUrl;
+        coverUrl = await uploadImage(coverFile);
       }
 
       if (driveFileId) {
@@ -145,11 +152,7 @@ export const AdminBooksPage: React.FC = () => {
         const uploadedPreviews: string[] = [];
         for (let i = 0; i < Math.min(4, previewFiles.length); i++) {
           const f = previewFiles[i];
-          const res = await uploadFileWithProgress(
-            `public/previews/${uniqueFolder}_${i}_${f.name}`,
-            f
-          );
-          uploadedPreviews.push(res.downloadUrl);
+          uploadedPreviews.push(await uploadImage(f));
         }
         previewImages = uploadedPreviews;
       }
@@ -464,7 +467,7 @@ export const AdminBooksPage: React.FC = () => {
                   </label>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
                     className="text-xs"
                   />
@@ -490,7 +493,7 @@ export const AdminBooksPage: React.FC = () => {
                   </label>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     multiple
                     onChange={(e) => setPreviewFiles(e.target.files)}
                     className="text-xs"

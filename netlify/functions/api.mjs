@@ -1,5 +1,6 @@
 import admin from 'firebase-admin';
 import nodemailer from 'nodemailer';
+import { createHash } from 'node:crypto';
 
 const serviceAccountRaw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
 if (!admin.apps.length) {
@@ -212,6 +213,21 @@ async function executeOfficialPayment(user, data) {
   return { success: true, trxID: trx };
 }
 
+async function createCloudinaryUploadSignature(user) {
+  requireAdmin(user);
+  const cloudName = clean(process.env.CLOUDINARY_CLOUD_NAME);
+  const apiKey = clean(process.env.CLOUDINARY_API_KEY);
+  const apiSecret = clean(process.env.CLOUDINARY_API_SECRET);
+  if (!cloudName || !apiKey || !apiSecret) {
+    throw new ApiError(412, 'Cloudinary is not configured. Add its credentials to Netlify environment variables.');
+  }
+  const timestamp = Math.floor(Date.now() / 1000);
+  const folder = 't7-library/books';
+  const signatureBase = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+  const signature = createHash('sha1').update(signatureBase).digest('hex');
+  return { cloudName, apiKey, timestamp, folder, signature };
+}
+
 async function adminAction(user, action, data) {
   if (action === 'setAdminRole') {
     if (!user.uid) throw new ApiError(401, 'Sign in required.');
@@ -263,7 +279,7 @@ async function adminAction(user, action, data) {
   throw new ApiError(404, 'Unknown admin action.');
 }
 
-const legacyHandler = async (event) => {
+export default async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }, body: '' };
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed.' });
   try {
@@ -271,6 +287,7 @@ const legacyHandler = async (event) => {
     const user = await userFromEvent(event);
     let result;
     switch (action) {
+      case 'getCloudinaryUploadSignature': result = await createCloudinaryUploadSignature(user); break;
       case 'createOrder': result = await createOrder(user, data); break;
       case 'submitManualBkashPayment': result = await submitManualPayment(user, data); break;
       case 'verifyManualPayment': result = await verifyPayment(user, data); break;
@@ -285,24 +302,4 @@ const legacyHandler = async (event) => {
     console.error('T7 API error:', error);
     return json(error instanceof ApiError ? error.status : 500, { error: error?.message || 'Internal server error.' });
   }
-};
-export default async (request) => {
-  const event = {
-    httpMethod: request.method,
-    headers: Object.fromEntries(request.headers.entries()),
-    body: await request.text()
-  };
-
-  const result = await legacyHandler(event);
-
-  if (result instanceof Response || result === undefined) {
-    return result;
-  }
-
-  return new Response(result.body ?? '', {
-    status: result.statusCode ?? 200,
-    headers: result.headers ?? {
-      'Content-Type': 'application/json'
-    }
-  });
 };
