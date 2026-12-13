@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { SettingsProvider, useSettings } from './contexts/SettingsContext';
@@ -10,6 +10,9 @@ import { Footer } from './components/common/Footer';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { AdminRoute } from './components/common/AdminRoute';
 import { AdminLayout } from './components/admin/AdminLayout';
+import { FloatingSupport } from './components/common/HomepageSections';
+import { fetchHomepageContent } from './services/homepageService';
+import { emptyHomepage, type HomepageContent } from './types/homepage';
 
 // Storefront Pages
 import { HomePage } from './pages/storefront/HomePage';
@@ -33,9 +36,26 @@ import { AdminCustomersPage } from './pages/admin/AdminCustomersPage';
 import { AdminCmsPage } from './pages/admin/AdminCmsPage';
 import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 import { AdminReportsPage } from './pages/admin/AdminReportsPage';
+import { AdminHomepagePage } from './pages/admin/AdminHomepagePage';
 
 const StorefrontLayout: React.FC = () => {
   const { settings } = useSettings();
+  const isHome = useLocation().pathname === '/';
+  const [homepage, setHomepage] = useState<HomepageContent>(emptyHomepage);
+
+  useEffect(() => {
+    if (settings.maintenanceMode) return;
+    let controller: AbortController | undefined;
+    const refresh = () => {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      fetchHomepageContent(signal).then((content) => { if (!signal.aborted) setHomepage(content); }).catch(() => {});
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => { window.removeEventListener('focus', refresh); controller?.abort(); };
+  }, [isHome, settings.maintenanceMode]);
 
   if (settings.maintenanceMode) {
     return (
@@ -50,11 +70,12 @@ const StorefrontLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Navbar />
+      <Navbar hideLegacyPromo={isHome && homepage.announcement.configured} />
       <main className="flex-1">
-        <Outlet />
+        <Outlet context={homepage} />
       </main>
       <Footer />
+      <FloatingSupport support={homepage.support} />
     </div>
   );
 };
@@ -73,6 +94,7 @@ export const App: React.FC = () => {
                   <Route path="/" element={<HomePage />} />
                   <Route path="/books" element={<CatalogPage />} />
                   <Route path="/book/:bookId" element={<BookDetailsPage />} />
+                  <Route path="/books/:bookId" element={<BookDetailsPage />} />
                   <Route path="/cart" element={<CartPage />} />
                   <Route path="/login" element={<AuthPage initialMode="login" />} />
                   <Route path="/register" element={<AuthPage initialMode="register" />} />
@@ -133,6 +155,8 @@ export const App: React.FC = () => {
                   <Route path="payments" element={<AdminPaymentsPage />} />
                   <Route path="customers" element={<AdminCustomersPage />} />
                   <Route path="cms" element={<AdminCmsPage />} />
+                  <Route path="homepage" element={<Navigate to="/admin/homepage/announcement" replace />} />
+                  <Route path="homepage/:section" element={<AdminHomepagePage />} />
                   <Route path="settings" element={<AdminSettingsPage />} />
                   <Route path="reports" element={<AdminReportsPage />} />
                 </Route>

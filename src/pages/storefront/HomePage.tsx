@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import {
   ArrowRight,
   Sparkles,
@@ -24,44 +24,47 @@ import {
 } from '../../services/bookService';
 import { BookCard } from '../../components/common/BookCard';
 import { SkeletonCard } from '../../components/common/SkeletonCard';
+import { BookCover } from '../../components/common/BookCover';
+import { AnnouncementBar, HomepageFaq, HomepageSupport, NoticeBoard, OffersSection } from '../../components/common/HomepageSections';
+import type { HomepageContent } from '../../types/homepage';
+import { bookPath } from '../../utils/formatters';
 
 export const HomePage: React.FC = () => {
   const { settings, cms } = useSettings();
+  const homepage = useOutletContext<HomepageContent>();
   const [books, setBooks] = useState<Book[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const [booksError, setBooksError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribing, setSubscribing] = useState(false);
 
   useEffect(() => {
     let active = true;
-    async function loadHomeData() {
-      try {
-        const [allBooks, allCats, recentRevs] = await Promise.all([
-          fetchPublishedBooks(),
-          fetchCategories(),
-          fetchRecentReviews()
-        ]);
-        if (!active) return;
-        setBooks(allBooks);
-        setCategories(allCats.filter((c) => c.isActive));
-        setReviews(recentRevs);
-      } catch (err) {
-        console.error('Failed to load homepage data:', err);
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    loadHomeData();
+    setLoading(true);
+    setBooksError(false);
+    fetchPublishedBooks().then((items) => { if (active) setBooks(items); })
+      .catch(() => { if (active) setBooksError(true); })
+      .finally(() => { if (active) setLoading(false); });
+    fetchCategories().then((items) => { if (active) setCategories(items.filter((category) => category.isActive)); }).catch(() => {});
+    fetchRecentReviews().then((items) => { if (active) setReviews(items); }).catch(() => {});
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
-  const featuredBooks = books.filter((b) => b.isFeatured).slice(0, 4);
-  const bestsellingBooks = [...books].sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0)).slice(0, 4);
   const recentBooks = books.slice(0, 4);
+  const legacyFeatured = books.filter((book) => book.isFeatured).slice(0, 4);
+  const bookIndex = new Map(books.map((book) => [book.id, book]));
+  const manual = homepage.featuredBookIds !== null;
+  const featuredBooks = homepage.featuredBookIds ? homepage.featuredBookIds.flatMap((id) => {
+    const book = bookIndex.get(id);
+    return book ? [book] : [];
+  }) : legacyFeatured.length ? legacyFeatured : recentBooks;
+  const spotlight = (manual || cms.showFeatured) ? featuredBooks[0] : undefined;
+  const bestsellingBooks = [...books].sort((a, b) => (b.salesCount || 0) - (a.salesCount || 0)).slice(0, 4);
   const specialOfferBooks = books
     .filter((b) => b.isSpecialOffer || (b.discountPrice && b.discountPrice < b.price))
     .slice(0, 4);
@@ -83,29 +86,31 @@ export const HomePage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-16 pb-12">
+    <div className="pb-14 sm:pb-20">
+      <AnnouncementBar announcement={homepage.announcement} />
       {/* HERO SECTION */}
       <section className="relative overflow-hidden bg-slate-900 text-white">
         {cms.heroBannerUrl && (
           <img
             src={cms.heroBannerUrl}
-            alt="T7 Library Banner"
+            alt=""
             className="absolute inset-0 w-full h-full object-cover opacity-25"
           />
         )}
         <div
           style={{
-            background: `linear-gradient(135deg, ${settings.primaryColor}ee 0%, #0f172af2 100%)`
+            background: `radial-gradient(ellipse at 90% 20%, ${settings.primaryColor}73, transparent 60%), linear-gradient(135deg, #102645f2 0%, #070e1ef2 75%)`
           }}
-          className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24"
+          className="relative"
         >
+          <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:py-20 lg:grid-cols-[3fr_2fr] lg:items-center lg:px-8">
           <div className="max-w-3xl space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-white/15 text-xs font-semibold">
               <Zap className="w-3.5 h-3.5 text-amber-300" />
               <span>{settings.tagline}</span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+            <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight leading-[1.08] break-words">
               {cms.heroTitle}
             </h1>
 
@@ -130,7 +135,7 @@ export const HomePage: React.FC = () => {
               </Link>
             </div>
 
-            <div className="grid grid-cols-3 gap-4 pt-6 border-t border-white/15 max-w-lg text-xs sm:text-sm">
+            <div className="flex flex-wrap gap-x-5 gap-y-3 pt-6 border-t border-white/15 max-w-lg text-xs sm:text-sm">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
                 <span>Verified bKash</span>
@@ -145,10 +150,31 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
           </div>
+          <div className="relative hidden min-h-[21rem] items-center justify-center overflow-hidden rounded-[2rem] border border-white/15 bg-[#07162c]/65 p-8 lg:flex">
+            <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_#0e64b566,_transparent_70%)]" />
+            <span aria-hidden="true" className="absolute left-5 top-5 text-[11px] font-semibold uppercase tracking-[0.25em] text-cyan-200">The Digital Shelf</span>
+            <span aria-hidden="true" className="absolute bottom-0 right-3 select-none text-[9rem] font-black leading-none text-white/5">T7</span>
+            {spotlight ? <Link to={bookPath(spotlight.id)} aria-label={`Featured book: ${spotlight.title}`} className="relative flex max-w-[14rem] flex-col items-center gap-3 text-center">
+              <span className="block h-56 w-40 overflow-hidden rounded-r-xl rounded-l-sm border border-white/20 shadow-2xl motion-safe:transition-transform motion-safe:hover:-translate-y-1">
+                <BookCover source={spotlight.coverUrl} title={spotlight.title} width={400} eager />
+              </span>
+              <span className="line-clamp-2 text-xs font-semibold text-white/90">{spotlight.title}</span>
+            </Link> : <div aria-hidden="true" className="relative w-44 -rotate-6 rounded-r-xl border border-white/20 border-l-[6px] border-l-cyan-300 bg-gradient-to-br from-blue-500 to-slate-950 p-5 pt-12 shadow-2xl">
+              <span className="text-5xl font-black tracking-tighter">T7</span>
+              <div className="mt-1 text-xs font-semibold uppercase tracking-[0.25em] text-cyan-100">Library</div>
+              <div className="mt-12 h-px bg-cyan-100/55" />
+              <div className="mt-3 text-[10px] font-semibold uppercase tracking-widest text-cyan-100">Digital Edition</div>
+            </div>}
+          </div>
+          </div>
         </div>
       </section>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 pt-10 sm:space-y-16 sm:pt-14">
+        {(manual || cms.showFeatured) && (featuredBooks.length > 0 || loading) && <BookSection
+          title="Featured Books" subtitle="A curated selection from the T7 Library shelves"
+          icon={<Sparkles className="w-5 h-5 text-amber-500" />} books={featuredBooks} loading={loading} linkTo="/books"
+        />}
         {/* POPULAR CATEGORIES */}
         {cms.showCategories && categories.length > 0 && (
           <section>
@@ -190,17 +216,11 @@ export const HomePage: React.FC = () => {
           </section>
         )}
 
-        {/* FEATURED BOOKS */}
-        {cms.showFeatured && (
-          <BookSection
-            title="Featured Books"
-            subtitle="Handpicked essential reads curated by T7 Library"
-            icon={<Sparkles className="w-5 h-5 text-amber-500" />}
-            books={featuredBooks.length > 0 ? featuredBooks : recentBooks}
-            loading={loading}
-            linkTo="/books"
-          />
-        )}
+        {booksError ? <section role="alert" className="rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
+          <p className="text-sm">The book catalogue is temporarily unavailable.</p>
+          <button type="button" className="mt-2 font-semibold underline" onClick={() => setAttempt(attempt + 1)}>Try again</button>
+        </section> : <BookSection title="All Books" subtitle="Browse the digital catalogue" icon={<BookOpen className="w-5 h-5 text-brand-primary" />}
+          books={books.slice(0, 8)} loading={loading} linkTo="/books" />}
 
         {/* BESTSELLING BOOKS */}
         {cms.showBestsellers && (
@@ -249,6 +269,8 @@ export const HomePage: React.FC = () => {
             linkTo="/books?sort=popular"
           />
         )}
+
+        <OffersSection offers={homepage.entries.filter((entry) => entry.kind === 'offer')} books={books} />
 
         {/* CUSTOMER REVIEWS */}
         {cms.showReviews && reviews.length > 0 && (
@@ -304,6 +326,7 @@ export const HomePage: React.FC = () => {
             <form onSubmit={handleNewsletter} className="w-full lg:w-auto flex flex-col sm:flex-row gap-3">
               <input
                 type="email"
+                aria-label="Email address for bookstore updates"
                 required
                 value={newsletterEmail}
                 onChange={(e) => setNewsletterEmail(e.target.value)}
@@ -321,6 +344,9 @@ export const HomePage: React.FC = () => {
             </form>
           </section>
         )}
+        <NoticeBoard notices={homepage.entries.filter((entry) => entry.kind === 'notice')} />
+        <HomepageFaq entries={homepage.entries.filter((entry) => entry.kind === 'faq' && entry.onHomepage)} />
+        <HomepageSupport support={homepage.support} />
       </div>
     </div>
   );

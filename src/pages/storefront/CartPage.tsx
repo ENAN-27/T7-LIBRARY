@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Trash2, ShoppingBag, ArrowRight, BookOpen } from 'lucide-react';
 import { useCart } from '../../contexts/CartContext';
 import { useSettings } from '../../contexts/SettingsContext';
-import { formatPrice, getEffectivePrice } from '../../utils/formatters';
+import { bookPath, formatPrice, getEffectivePrice } from '../../utils/formatters';
 
 export const CartPage: React.FC = () => {
   const { items, removeFromCart, clearCart, subtotal } = useCart();
@@ -60,7 +60,7 @@ export const CartPage: React.FC = () => {
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <Link to={`/book/${book.id}`} className="font-bold text-sm sm:text-base hover:text-brand-primary line-clamp-1">
+                  <Link to={bookPath(book.id)} className="font-bold text-sm sm:text-base hover:text-brand-primary line-clamp-1">
                     {book.title}
                   </Link>
                   <p className="text-xs text-slate-500 mt-0.5">by {book.author}</p>

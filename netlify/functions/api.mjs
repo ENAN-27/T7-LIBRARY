@@ -13,11 +13,11 @@ const auth = admin.auth();
 const FV = admin.firestore.FieldValue;
 
 class ApiError extends Error { constructor(status, message) { super(message); this.status = status; } }
-const json = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
+const json = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const clean = (v) => String(v ?? '').trim();
 
-async function userFromEvent(event) {
-  const header = event.headers.authorization || event.headers.Authorization || '';
+async function userFromRequest(request) {
+  const header = request.headers.get('authorization') || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) throw new ApiError(401, 'Please sign in to continue.');
   try { return await auth.verifyIdToken(token); }
@@ -279,12 +279,14 @@ async function adminAction(user, action, data) {
   throw new ApiError(404, 'Unknown admin action.');
 }
 
-export default async (event) => {
-  if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }, body: '' };
-  if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed.' });
+export default async (request) => {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { Allow: 'POST, OPTIONS' } });
+  if (request.method !== 'POST') return json(405, { error: 'Method not allowed.' });
   try {
-    const data = JSON.parse(event.body || '{}'); const action = clean(data.action);
-    const user = await userFromEvent(event);
+    const user = await userFromRequest(request);
+    const data = await request.json().catch(() => null);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new ApiError(400, 'Invalid request body.');
+    const action = clean(data.action);
     let result;
     switch (action) {
       case 'getCloudinaryUploadSignature': result = await createCloudinaryUploadSignature(user); break;
@@ -299,7 +301,8 @@ export default async (event) => {
     }
     return json(200, { data: result });
   } catch (error) {
-    console.error('T7 API error:', error);
-    return json(error instanceof ApiError ? error.status : 500, { error: error?.message || 'Internal server error.' });
+    if (error instanceof ApiError) return json(error.status, { error: error.message });
+    console.error('T7 API unexpected error:', error?.code || error?.name || 'Unknown error');
+    return json(500, { error: 'Internal server error. Please try again.' });
   }
 };

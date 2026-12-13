@@ -20,7 +20,7 @@ import { useCart } from '../../contexts/CartContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { markNotificationRead } from '../../services/orderService';
 
-export const Navbar: React.FC = () => {
+export const Navbar: React.FC<{ hideLegacyPromo?: boolean }> = ({ hideLegacyPromo }) => {
   const { settings, cms } = useSettings();
   const { currentUser, isAdmin, notifications, unreadNotifCount, logout } = useAuth();
   const { itemCount } = useCart();
@@ -41,7 +41,7 @@ export const Navbar: React.FC = () => {
   return (
     <header className="sticky top-0 z-40 bg-white/90 dark:bg-[#070b14]/90 backdrop-blur-xl border-b border-slate-200 dark:border-cyan-950/70 shadow-sm dark:shadow-[0_8px_30px_rgba(0,0,0,0.22)]">
       {/* Top Announcement Bar */}
-      {cms.promoBannerText && (
+      {!hideLegacyPromo && cms.promoBannerText && (
         <div
           style={{ backgroundColor: settings.primaryColor }}
           className="text-white text-xs font-medium py-1.5 px-4 text-center"
