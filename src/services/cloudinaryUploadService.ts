@@ -1,4 +1,4 @@
-import { auth } from '../config/firebase';
+import { callNetlifyApi } from './netlifyApi';
 
 type CloudinarySignature = {
   cloudName: string;
@@ -13,25 +13,6 @@ type CloudinaryUploadResult = {
   error?: { message?: string };
 };
 
-async function getUploadSignature(): Promise<CloudinarySignature> {
-  const user = auth.currentUser;
-  if (!user) throw new Error('Please sign in to upload images.');
-
-  const token = await user.getIdToken();
-  const response = await fetch('/.netlify/functions/api', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`
-    },
-    body: JSON.stringify({ action: 'getCloudinaryUploadSignature' })
-  });
-
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Could not authorize image upload.');
-  return result.data as CloudinarySignature;
-}
-
 export async function uploadBookImage(
   file: File,
   onProgress?: (percent: number) => void
@@ -39,11 +20,14 @@ export async function uploadBookImage(
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     throw new Error('Only JPG, PNG, and WEBP images are supported.');
   }
-  if (file.size > 5 * 1024 * 1024) {
-    throw new Error('Each image must be 5 MB or smaller.');
+  if (!file.size || file.size > 5 * 1024 * 1024) {
+    throw new Error('Each image must be nonempty and 5 MB or smaller.');
   }
 
-  const signature = await getUploadSignature();
+  const signature = await callNetlifyApi<CloudinarySignature>('getCloudinaryUploadSignature');
+  if (!signature?.cloudName || !signature.apiKey || !signature.timestamp || !signature.folder || !signature.signature) {
+    throw new Error('The upload authorization returned an incomplete response. Please try again.');
+  }
   const form = new FormData();
   form.append('file', file);
   form.append('api_key', signature.apiKey);
@@ -57,12 +41,14 @@ export async function uploadBookImage(
       'POST',
       `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloudName)}/image/upload`
     );
+    request.timeout = 90_000;
     request.upload.onprogress = (event) => {
       if (event.lengthComputable && onProgress) {
         onProgress(Math.round((event.loaded / event.total) * 100));
       }
     };
     request.onerror = () => reject(new Error('Image hosting network error. Please try again.'));
+    request.ontimeout = () => reject(new Error('Image upload timed out. Please try again.'));
     request.onload = () => {
       let result: CloudinaryUploadResult;
       try {
@@ -71,7 +57,7 @@ export async function uploadBookImage(
         reject(new Error('Image hosting returned an unreadable response.'));
         return;
       }
-      if (request.status < 200 || request.status >= 300 || !result.secure_url) {
+      if (request.status < 200 || request.status >= 300 || !result.secure_url?.startsWith('https://')) {
         reject(new Error(result.error?.message || 'Image upload failed.'));
         return;
       }

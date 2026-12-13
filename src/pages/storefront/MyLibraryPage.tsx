@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
 import { requestSecurePdfDownload } from '../../services/orderService';
-import { formatDate } from '../../utils/formatters';
+import { bookPath, formatDate } from '../../utils/formatters';
 
 export const MyLibraryPage: React.FC = () => {
   const { purchasedBooks } = useAuth();
@@ -83,7 +83,7 @@ export const MyLibraryPage: React.FC = () => {
                 <div className="flex-1 min-w-0 flex flex-col justify-between">
                   <div>
                     <Link
-                      to={`/book/${item.bookId}`}
+                      to={bookPath(item.bookId)}
                       className="font-bold text-base line-clamp-2 hover:text-brand-primary"
                     >
                       {item.title}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Plus, Edit2, Trash2, Eye, EyeOff, Upload, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Book, Category } from '../../types';
@@ -10,7 +11,8 @@ import {
   deleteBook
 } from '../../services/bookService';
 import { uploadBookImage } from '../../services/cloudinaryUploadService';
-import { formatPrice, generateSlug } from '../../utils/formatters';
+import { bookPath, formatPrice, generateSlug } from '../../utils/formatters';
+import { BookCover } from '../../components/common/BookCover';
 
 function extractGoogleDriveFileId(value: string): string {
   const input = value.trim();
@@ -263,15 +265,11 @@ export const AdminBooksPage: React.FC = () => {
                   <tr key={book.id}>
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
-                        {book.coverUrl && (
-                          <img
-                            src={book.coverUrl}
-                            alt={book.title}
-                            className="w-10 h-14 object-cover rounded"
-                          />
-                        )}
+                        <div className="w-10 h-14 shrink-0 rounded overflow-hidden">
+                          <BookCover source={book.coverUrl} title={book.title} width={96} />
+                        </div>
                         <div>
-                          <div className="font-bold text-sm">{book.title}</div>
+                          <Link to={bookPath(book.id)} className="font-bold text-sm hover:underline">{book.title}</Link>
                           <div className="text-slate-500">
                             {book.author} • {book.fileSize || 'PDF'}
                           </div>
@@ -517,7 +515,7 @@ export const AdminBooksPage: React.FC = () => {
                     checked={isFeatured}
                     onChange={(e) => setIsFeatured(e.target.checked)}
                   />
-                  Featured
+                  Featured (book-flag mode)
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input

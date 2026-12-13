@@ -1,11 +1,12 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingCart, CheckCircle2, BookOpen, Star } from 'lucide-react';
+import { ShoppingCart, CheckCircle2, Star } from 'lucide-react';
 import { Book } from '../../types';
 import { useCart } from '../../contexts/CartContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
-import { formatPrice, getDiscountPercentage, getEffectivePrice } from '../../utils/formatters';
+import { bookPath, formatPrice, getDiscountPercentage, getEffectivePrice } from '../../utils/formatters';
+import { BookCover } from './BookCover';
 
 interface BookCardProps {
   book: Book;
@@ -23,21 +24,9 @@ export const BookCard: React.FC<BookCardProps> = ({ book }) => {
   const discountPct = getDiscountPercentage(book.price, book.discountPrice);
 
   return (
-    <div className="group bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col">
-      <Link to={`/book/${book.id}`} className="relative aspect-[3/4] overflow-hidden bg-slate-100 dark:bg-slate-800">
-        {book.coverUrl ? (
-          <img
-            src={book.coverUrl}
-            alt={book.title}
-            loading="lazy"
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          />
-        ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center text-slate-400">
-            <BookOpen className="w-12 h-12 mb-2 opacity-50" />
-            <span className="text-xs font-medium">{book.title}</span>
-          </div>
-        )}
+    <div className="group bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl motion-safe:hover:-translate-y-1 transition-all duration-300 flex flex-col">
+      <Link to={bookPath(book.id)} aria-label={book.title} className="relative aspect-[3/4] overflow-hidden bg-slate-100 dark:bg-slate-800">
+        <BookCover source={book.coverUrl} title={book.title} width={400} />
 
         {/* Badges */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5">
@@ -70,7 +59,7 @@ export const BookCard: React.FC<BookCardProps> = ({ book }) => {
         </div>
 
         <Link
-          to={`/book/${book.id}`}
+          to={bookPath(book.id)}
           className="font-bold text-slate-900 dark:text-white line-clamp-2 hover:text-brand-primary transition-colors mb-1"
         >
           {book.title}

@@ -7,6 +7,7 @@ import {
   CreditCard,
   Users,
   Palette,
+  Megaphone,
   Settings,
   BarChart3,
   LogOut,
@@ -25,6 +26,7 @@ const navItems = [
   { to: '/admin/payments', label: 'bKash Payments', icon: CreditCard },
   { to: '/admin/customers', label: 'Customers', icon: Users },
   { to: '/admin/cms', label: 'Website & CMS', icon: Palette },
+  { to: '/admin/homepage', label: 'Homepage Management', icon: Megaphone },
   { to: '/admin/settings', label: 'System Settings', icon: Settings },
   { to: '/admin/reports', label: 'Sales Reports', icon: BarChart3 }
 ];

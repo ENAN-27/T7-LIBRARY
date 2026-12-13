@@ -1,3 +1,7 @@
+export function bookPath(id: string): string {
+  return `/book/${encodeURIComponent(id)}`;
+}
+
 export function formatPrice(amount: number, symbol = '৳'): string {
   const num = Number(amount) || 0;
   if (num === 0) return 'Free';
